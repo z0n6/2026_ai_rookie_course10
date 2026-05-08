@@ -1,0 +1,18 @@
+[project]
+name = "llm-distillation-lab"
+version = "0.1.0"
+description = "LLM 知識蒸餾實作 Lab — SFT Baseline + Black-box Reasoning KD"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "transformers",
+    "datasets",
+    "trl",
+    "peft",
+    "bitsandbytes",
+    "accelerate",
+    "rouge-score",
+    "openai",
+    "tqdm",
+]
