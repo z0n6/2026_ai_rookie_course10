@@ -196,25 +196,12 @@ uv run python step6_compare.py
 **討論問題：**
 
 **關於 Black-box KD 本身：**
-1. Lab 2 的資料量遠小於 Lab 1（~250 vs 3,000），但效果可能更明顯，為什麼？
+1. Lab 2 的資料量小於 Lab 1（~900 vs 3,000），效果誰更明顯，為什麼？
 2. Teacher 也會算錯（你看到了），如果不做 Step 3 的驗證會怎樣？
 3. 生成推理資料時 temperature 設 0.7 vs 0.0，你預期結果會不同嗎？
 
-**關於 ToS（合規）：**
-4. 我們剛才用 GPT-4o-mini 生成了推理資料來訓練模型。打開 OpenAI 的 Terms of Service，這違反了哪一條？
-5. 如果改用 DeepSeek（MIT License），合規風險有何不同？
-6. 如果你把 Teacher 的 output 先給人類校正過，再拿去訓練，算不算「用 output 訓練」？
-
 **前沿思考：**
-7. DeepSeek-R1 用了 800K 筆推理資料蒸餾出 6 個模型。我們只用了 ~250 筆就看到效果了。你覺得 scaling 的甜蜜點在哪裡？
-8. 我們只蒸餾了數學推理能力，如果要蒸餾寫程式的推理能力，pipeline 需要改什麼？
+4. DeepSeek-R1 用了 800K 筆推理資料蒸餾出 6 個模型。我們只用了 1K 筆就看到效果了。你覺得 scaling 的甜蜜點在哪裡？
+5. 我們只蒸餾了數學推理能力，如果要蒸餾寫程式的推理能力，pipeline 需要改什麼？
 
-## 教師 Checklist
 
-- [ ] 事先測試 API 連線（教室網路是否擋 api.openai.com / api.deepseek.com）
-- [ ] 準備共用 API key + 設定 spending limit（$10 足夠全班用）
-- [ ] 或者讓學生自己註冊 DeepSeek（免費 5M tokens）
-- [ ] 事先跑過一次完整 pipeline，記錄 baseline 數字供參考
-- [ ] 準備離線 fallback：事先生成好 300 筆推理資料的 `.jsonl` 檔，萬一 API 不通直接用
-- [ ] 列印 OpenAI ToS Section 3(c) + DeepSeek MIT License 的對照表
-- [ ] 準備 GSM8K 的幾道中文翻譯版題目，課堂上展示讓學生有感覺
