@@ -26,7 +26,7 @@ print(f"載入 {len(synthetic_reasoning_data)} 筆 Teacher 生成資料")
 
 def extract_answer(text):
     """從模型回答中提取最終數字"""
-    match = re.search(r"####\s*([\d,]+\.?\d*)", text)
+    match = re.search(r"####\s*([\d,]+(?:\.\d+)?)", text)
     if match:
         return match.group(1).replace(",", "").strip()
 
@@ -34,17 +34,18 @@ def extract_answer(text):
     if boxed:
         return boxed[-1].replace(",", "").strip()
 
-    cn_match = re.search(r"答案[是为為：:]\s*([\d,]+\.?\d*)", text)
+    cn_match = re.search(r"答案[是为為：:]\s*([\d,]+(?:\.\d+)?)", text)
     if cn_match:
         return cn_match.group(1).replace(",", "").strip()
 
-    en_match = re.search(
-        r"(?:answer is|the answer is|=)\s*([\d,]+\.?\d*)", text, re.IGNORECASE
+    # Use findall to get the last "The answer is X" match (avoids early = matches in LaTeX)
+    en_matches = re.findall(
+        r"(?:the answer is|answer is)\s*([\d,]+(?:\.\d+)?)", text, re.IGNORECASE
     )
-    if en_match:
-        return en_match.group(1).replace(",", "").strip()
+    if en_matches:
+        return en_matches[-1].replace(",", "").strip()
 
-    numbers = re.findall(r"[\d,]+\.?\d*", text)
+    numbers = re.findall(r"[\d,]+(?:\.\d+)?", text)
     if numbers:
         return numbers[-1].replace(",", "").strip()
     return ""

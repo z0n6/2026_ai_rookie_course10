@@ -9,12 +9,11 @@ Teacher 選擇（擇一設定）：
 """
 
 from datasets import load_dataset
-from openai import OpenAI
-import re
+from openai import AsyncOpenAI
+from tqdm.asyncio import tqdm as atqdm
+import asyncio
 import random
 import json
-import time
-from tqdm import tqdm
 
 random.seed(42)
 
@@ -28,22 +27,26 @@ client = OpenAI(api_key="YOUR_API_KEY_HERE")
 TEACHER_MODEL = "gpt-4o-mini"
 
 # --- 方案 B：DeepSeek（推薦，便宜 + MIT license） ---
-# client = OpenAI(api_key="YOUR_API_KEY_HERE", base_url="https://api.deepseek.com")
+# client = AsyncOpenAI(api_key="YOUR_API_KEY_HERE", base_url="https://api.deepseek.com")
 # TEACHER_MODEL = "deepseek-chat"
 
-print(f"Teacher: {TEACHER_MODEL}")
+CONCURRENCY = 20  # 同時發出的 API requests 數量
 
 # ============================================
-#  Prompt 設計
+#  Prompt 設計（強化版）
 # ============================================
 
-REASONING_PROMPT = """Please solve the following math problem step by step.
+REASONING_PROMPT = """You are an expert math tutor. Solve the following elementary school math problem with a clear, detailed reasoning chain that a student can follow and learn from.
 
-Requirements:
-1. Think through each step carefully
-2. Show all calculations explicitly
-3. Explain your reasoning at each step
-4. End with: "The answer is [number]"
+Instructions:
+1. Identify all quantities and define variables explicitly at the start
+2. Break the solution into numbered steps — one logical operation per step
+3. For EVERY arithmetic operation, write the full equation with numbers:
+   e.g. "16 - 3 - 4 = 9" or "9 × $2 = $18"
+4. After each calculation, state in plain English what the result represents
+5. End with a one-sentence summary of the solution path
+6. Final line must be exactly: "The answer is [number]"
+   (integer or decimal, no units, no commas, no extra text)
 
 Problem:
 {question}"""
@@ -60,42 +63,33 @@ def extract_gt_answer(answer_text):
     return answer_text.split("####")[-1].strip().replace(",", "")
 
 
-seed_questions = gsm8k_train.shuffle(seed=42).select(range(300))
-# 300 題 × ~300 output tokens ≈ 90K tokens ≈ $0.05 (GPT-4o-mini)
+seed_questions = gsm8k_train.shuffle(seed=42).select(range(1000))
 
 # ============================================
-#  批量生成
+#  非同步並行生成
 # ============================================
 
-synthetic_reasoning_data = []
-errors = 0
 
-print(f"開始生成推理資料：{len(seed_questions)} 題")
-print(f"Teacher: {TEACHER_MODEL}")
-print()
-
-for i, item in enumerate(tqdm(seed_questions, desc="打 Teacher API")):
+async def call_api(semaphore: asyncio.Semaphore, item: dict, idx: int):
     question = item["question"]
     gt_answer = extract_gt_answer(item["answer"])
 
-    try:
-        response = client.chat.completions.create(
-            model=TEACHER_MODEL,
-            messages=[
-                {
-                    "role": "user",
-                    "content": REASONING_PROMPT.format(question=question),
-                }
-            ],
-            temperature=0.7,
-            max_tokens=1024,
-        )
-
-        teacher_reasoning = response.choices[0].message.content.strip()
-        usage = response.usage
-
-        synthetic_reasoning_data.append(
-            {
+    async with semaphore:
+        try:
+            response = await client.chat.completions.create(
+                model=TEACHER_MODEL,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": REASONING_PROMPT.format(question=question),
+                    }
+                ],
+                temperature=0.7,
+                max_tokens=2048,
+            )
+            teacher_reasoning = response.choices[0].message.content.strip()
+            usage = response.usage
+            return {
                 "question": question,
                 "gt_answer": gt_answer,
                 "teacher_reasoning": teacher_reasoning,
@@ -103,22 +97,32 @@ for i, item in enumerate(tqdm(seed_questions, desc="打 Teacher API")):
                 "input_tokens": usage.prompt_tokens if usage else 0,
                 "output_tokens": usage.completion_tokens if usage else 0,
             }
-        )
+        except Exception as e:
+            print(f"\n  ⚠️ 第 {idx} 題失敗: {e}")
+            return None
 
-        if (i + 1) % 50 == 0:
-            total_out = sum(d["output_tokens"] for d in synthetic_reasoning_data)
-            print(f"  已生成 {i + 1} 題, 累計 output tokens: {total_out:,}")
 
-        time.sleep(0.1)
+async def main():
+    semaphore = asyncio.Semaphore(CONCURRENCY)
+    tasks = [
+        call_api(semaphore, item, i) for i, item in enumerate(seed_questions)
+    ]
 
-    except Exception as e:
-        errors += 1
-        print(f"  ⚠️ 第 {i} 題失敗: {e}")
-        continue
+    print(f"Teacher: {TEACHER_MODEL}")
+    print(f"並行度: {CONCURRENCY}")
+    print(f"開始生成推理資料：{len(tasks)} 題")
+    print()
 
-print(
-    f"\n✅ 生成完成: {len(synthetic_reasoning_data)} 筆成功, {errors} 筆失敗"
-)
+    # gather 全部，tqdm 顯示進度
+    raw_results = await atqdm.gather(*tasks, desc="打 Teacher API")
+
+    results = [r for r in raw_results if r is not None]
+    errors = len(tasks) - len(results)
+    print(f"\n✅ 生成完成: {len(results)} 筆成功, {errors} 筆失敗")
+    return results
+
+
+synthetic_reasoning_data = asyncio.run(main())
 
 # ============================================
 #  成本統計

@@ -38,10 +38,7 @@ model = AutoModelForCausalLM.from_pretrained(
 lora_config = LoraConfig(
     r=32,  # 推理任務用較高 rank
     lora_alpha=32,
-    target_modules=[
-        "q_proj", "k_proj", "v_proj", "o_proj",
-        "gate_proj", "up_proj", "down_proj",
-    ],
+    target_modules="all-linear",
     lora_dropout=0,
 )
 model = get_peft_model(model, lora_config)
@@ -82,20 +79,22 @@ print(
 
 trainer = SFTTrainer(
     model=model,
-    tokenizer=tokenizer,
+    processing_class=tokenizer,
     train_dataset=ds_reasoning,
     args=SFTConfig(
+        num_train_epochs=3,
+        save_strategy="epoch",
         per_device_train_batch_size=2,  # CoT 長，batch 小
         gradient_accumulation_steps=8,
-        warmup_steps=20,
-        max_steps=300,  # 約 40-50 分鐘
+        warmup_steps=10,
+        max_steps=-1, 
         learning_rate=2e-4,
         bf16=torch.cuda.is_bf16_supported(),
         fp16=not torch.cuda.is_bf16_supported(),
         logging_steps=10,
         output_dir="outputs_lab2_reasoning",
         dataset_text_field="text",
-        max_seq_length=4096,
+        max_length=4096,
     ),
 )
 

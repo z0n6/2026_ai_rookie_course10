@@ -10,6 +10,7 @@ import re
 import random
 import json
 import numpy as np
+from tqdm import tqdm
 
 random.seed(42)
 
@@ -36,7 +37,7 @@ print(f"答案: {gsm8k_test[0]['answer']}")
 
 def extract_answer(text):
     """從模型回答中提取最終數字"""
-    match = re.search(r"####\s*([\d,]+\.?\d*)", text)
+    match = re.search(r"####\s*([\d,]+(?:\.\d+)?)", text)
     if match:
         return match.group(1).replace(",", "").strip()
 
@@ -44,17 +45,17 @@ def extract_answer(text):
     if boxed:
         return boxed[-1].replace(",", "").strip()
 
-    cn_match = re.search(r"答案[是为為：:]\s*([\d,]+\.?\d*)", text)
+    cn_match = re.search(r"答案[是为為：:]\s*([\d,]+(?:\.\d+)?)", text)
     if cn_match:
         return cn_match.group(1).replace(",", "").strip()
 
-    en_match = re.search(
-        r"(?:answer is|the answer is|=)\s*([\d,]+\.?\d*)", text, re.IGNORECASE
+    en_matches = re.findall(
+        r"(?:the answer is|answer is)\s*([\d,]+(?:\.\d+)?)", text, re.IGNORECASE
     )
-    if en_match:
-        return en_match.group(1).replace(",", "").strip()
+    if en_matches:
+        return en_matches[-1].replace(",", "").strip()
 
-    numbers = re.findall(r"[\d,]+\.?\d*", text)
+    numbers = re.findall(r"[\d,]+(?:\.\d+)?", text)
     if numbers:
         return numbers[-1].replace(",", "").strip()
     return ""
@@ -78,7 +79,7 @@ def evaluate_gsm8k(model, tokenizer, test_data, n_samples=50, tag=""):
 
     indices = random.sample(range(len(test_data)), min(n_samples, len(test_data)))
 
-    for idx in indices:
+    for idx in tqdm(indices):
         item = test_data[idx]
         question = item["question"]
         gt = extract_gt_answer(item["answer"])
@@ -93,19 +94,20 @@ def evaluate_gsm8k(model, tokenizer, test_data, n_samples=50, tag=""):
                 ),
             }
         ]
-        inputs = tokenizer.apply_chat_template(
+        enc = tokenizer.apply_chat_template(
             messages, return_tensors="pt", add_generation_prompt=True
-        ).to("cuda")
+        )
+        input_ids = enc["input_ids"].to("cuda")
 
         with torch.no_grad():
             outputs = model.generate(
-                inputs,
-                max_new_tokens=512,
+                input_ids,
+                max_new_tokens=2048,
                 temperature=0.1,
                 do_sample=True,
             )
         response = tokenizer.decode(
-            outputs[0][inputs.shape[1] :], skip_special_tokens=True
+            outputs[0][input_ids.shape[1] :], skip_special_tokens=True
         )
         pred = extract_answer(response)
 
@@ -120,7 +122,7 @@ def evaluate_gsm8k(model, tokenizer, test_data, n_samples=50, tag=""):
                 "gt": gt,
                 "pred": pred,
                 "correct": is_correct,
-                "response": response[:300],
+                "response": response,
             }
         )
 

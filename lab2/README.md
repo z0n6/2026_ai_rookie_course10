@@ -1,8 +1,8 @@
-# Lab 2：Reasoning KD — 打 API 合成推理資料（約 3 小時）
+# Lab 2：Reasoning KD — 打 API 合成推理資料
 
 ## 情境
 
-Lab 1 的 label 是人類寫的。現在你要做的是**真正的知識蒸餾**：
+Lab 1 的 label 是預先寫的。現在你要做的是**真正的知識蒸餾**：
 用一個強大的 Teacher 模型（GPT-4o-mini 或 DeepSeek）生成訓練資料——
 而且不只生成答案，是生成**完整的推理過程**。
 
