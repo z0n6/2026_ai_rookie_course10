@@ -18,17 +18,25 @@ import json
 random.seed(42)
 
 # ============================================
-#  選擇 Teacher（請取消註解你要用的方案）
+#  選擇 Teacher（TODO #1：擇一設定，並填入 API key）
 # ============================================
+#
+# 提示：
+#   - 兩個方案都用 OpenAI 相容的 API 介面（chat.completions），差別只在 base_url 與 model 名稱
+#   - 我們要做「並行 API 呼叫」，所以一定要用 AsyncOpenAI 而不是同步的 OpenAI
+#   - DeepSeek 需要額外傳 base_url="https://api.deepseek.com"
+#
+# 方案 A — GPT-4o-mini：
+#   client = AsyncOpenAI(api_key=...)
+#   TEACHER_MODEL = "gpt-4o-mini"
+#
+# 方案 B — DeepSeek（推薦）：
+#   client = AsyncOpenAI(api_key=..., base_url="https://api.deepseek.com")
+#   TEACHER_MODEL = "deepseek-chat"
 
-# --- 方案 A：GPT-4o-mini ---
-# 合規注意：OpenAI ToS 3(c) 禁止用 output 訓練 competing model → 帶出課堂討論
-client = OpenAI(api_key="YOUR_API_KEY_HERE")
-TEACHER_MODEL = "gpt-4o-mini"
-
-# --- 方案 B：DeepSeek（推薦，便宜 + MIT license） ---
-# client = AsyncOpenAI(api_key="YOUR_API_KEY_HERE", base_url="https://api.deepseek.com")
-# TEACHER_MODEL = "deepseek-chat"
+# TODO #1：建立 client、設定 TEACHER_MODEL
+client = None  # ← 換成 AsyncOpenAI(...)
+TEACHER_MODEL = None  # ← 換成 "gpt-4o-mini" 或 "deepseek-chat"
 
 CONCURRENCY = 20  # 同時發出的 API requests 數量
 
@@ -76,19 +84,26 @@ async def call_api(semaphore: asyncio.Semaphore, item: dict, idx: int):
 
     async with semaphore:
         try:
-            response = await client.chat.completions.create(
-                model=TEACHER_MODEL,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": REASONING_PROMPT.format(question=question),
-                    }
-                ],
-                temperature=0.7,
-                max_tokens=2048,
-            )
-            teacher_reasoning = response.choices[0].message.content.strip()
-            usage = response.usage
+            # TODO #2：呼叫 Teacher API 取得推理過程
+            # 提示：
+            #   - 使用 await client.chat.completions.create(...)
+            #   - model 用 TEACHER_MODEL
+            #   - messages 是一個 list，包含一筆 {"role": "user", "content": ...}
+            #     content 用 REASONING_PROMPT.format(question=question)
+            #   - temperature=0.7（思考：為什麼不用 0.0？這牽涉到 Lab 後面的討論題）
+            #   - max_tokens=2048（推理可能很長，要給足）
+            response = None  # ← 換成 await client.chat.completions.create(...)
+
+            # TODO #3：從 API response 取出 Teacher 的推理文字 + token 用量
+            # 提示：
+            #   - OpenAI 相容介面的回傳格式：
+            #       response.choices[0].message.content   ← 模型生成的文字
+            #       response.usage.prompt_tokens          ← input token 數
+            #       response.usage.completion_tokens      ← output token 數
+            #   - 文字記得 .strip() 去頭尾空白
+            teacher_reasoning = None  # ← 從 response 取出
+            usage = None              # ← 從 response 取出
+
             return {
                 "question": question,
                 "gt_answer": gt_answer,

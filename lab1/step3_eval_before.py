@@ -66,9 +66,20 @@ def evaluate_model(model, tokenizer, test_data, n_samples=100, tag=""):
         reference = item["response"]
         intent = item["intent"]
 
+        # TODO #1：把問題包成 chat 格式並交給模型生成回答
+        # 提示：
+        #   - 用 system + user 兩輪對話：
+        #       system: "You are a helpful customer support agent."
+        #       user:   question（目前的客戶問題）
+        #     ⚠️ 重要：這個 system prompt 必須跟 step4_train.py 的 SYSTEM_PROMPT「開頭一致」
+        #             ，否則 base model / 訓練後模型評估的條件不同，會比錯
+        #   - tokenizer.apply_chat_template(messages, return_tensors="pt", add_generation_prompt=True)
+        #     會回傳 dict 或 tensor（不同版本不同）；下面用「相容寫法」處理
+        #   - model.generate(input_ids, max_new_tokens=256, temperature=0.7, top_p=0.9, do_sample=True)
+        #   - 最後用 tokenizer.decode(outputs[0][input_ids.shape[1]:], skip_special_tokens=True) 解碼，
+        #     要 slice 掉 input 部分，只留模型新生成的內容
         messages = [
-            {"role": "system", "content": "You are a helpful customer support agent."},
-            {"role": "user", "content": question},
+            # TODO：填入 system + user 兩筆 message
         ]
         enc = tokenizer.apply_chat_template(
             messages, return_tensors="pt", add_generation_prompt=True
@@ -77,18 +88,22 @@ def evaluate_model(model, tokenizer, test_data, n_samples=100, tag=""):
 
         with torch.no_grad():
             outputs = model.generate(
-                input_ids,
-                max_new_tokens=256,
-                temperature=0.7,
-                top_p=0.9,
-                do_sample=True,
+                # TODO：傳入 input_ids 與 generate 參數
             )
         prediction = tokenizer.decode(
             outputs[0][input_ids.shape[1] :], skip_special_tokens=True
         )
 
-        rouge = scorer.score(reference, prediction)
-        rouge_l = rouge["rougeL"].fmeasure
+        # TODO #2：計算這一題的 ROUGE-L 分數
+        # 提示：
+        #   - 上方已經建好 scorer = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=True)
+        #   - 呼叫 scorer.score(reference, prediction) 會回傳 dict
+        #     例如 {"rougeL": Score(precision=..., recall=..., fmeasure=...)}
+        #   - 我們要的是 rouge["rougeL"].fmeasure（F1 分數，0~1 之間）
+        #   - 思考：為什麼不只看 precision？
+        #     （precision 高代表「沒講廢話」，但「沒回答」也會 precision 高，所以要看 F1）
+        rouge = None       # ← 換成 scorer.score(...)
+        rouge_l = None     # ← 從 rouge 中取 rougeL.fmeasure
         len_ratio = len(prediction.split()) / max(len(reference.split()), 1)
 
         results.append(

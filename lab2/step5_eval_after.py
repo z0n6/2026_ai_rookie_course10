@@ -142,7 +142,15 @@ model = AutoModelForCausalLM.from_pretrained(
     torch_dtype=torch.bfloat16,
     device_map="auto",
 )
-model = PeftModel.from_pretrained(model, "lab2_reasoning_adapter")
+
+# TODO：把 step4 訓練好的 LoRA adapter 套到 base model 上
+# 提示：
+#   - 我們在 step4 用 model.save_pretrained("lab2_reasoning_adapter") 存過 adapter
+#   - 這裡要先載入 base model（上面已做好），再用 PeftModel.from_pretrained 把 adapter 接上去
+#   - 寫法：model = PeftModel.from_pretrained(base_model, "adapter 資料夾路徑")
+#   - 思考：如果這一步直接拿掉，模型就會是 base 版本，跟 step1 的 BEFORE 結果一樣
+# TODO：用 PeftModel.from_pretrained(...) 重新賦值給 model
+
 model.eval()
 
 # ============================================

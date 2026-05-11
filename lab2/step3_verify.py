@@ -59,13 +59,20 @@ correct_data = []
 wrong_data = []
 
 for item in synthetic_reasoning_data:
-    teacher_answer = extract_answer(item["teacher_reasoning"])
+    # TODO #1：從 Teacher 的推理文字中抽出最終數字答案
+    # 提示：上面已經寫好 extract_answer() 工具函式，直接呼叫即可。
+    #       要解析的欄位是 item["teacher_reasoning"]。
+    teacher_answer = None  # ← 換成 extract_answer(...)
+
     gt = item["gt_answer"]
 
-    if teacher_answer == gt:
-        correct_data.append(item)
-    else:
-        wrong_data.append(item)
+    # TODO #2：把 Teacher 答對的歸到 correct_data、答錯的歸到 wrong_data
+    # 提示：
+    #   - 答案是字串比對（注意 extract_answer 已經去掉逗號、空白）
+    #   - 對的用 correct_data.append(item)、錯的用 wrong_data.append(item)
+    #   - 思考：為什麼要把錯的「也存起來」而不是直接丟掉？
+    #     （等等下方的列印會顯示「Teacher 算錯的範例」給你看，這就是用途）
+    pass  # ← 換成 if / else
 
 teacher_accuracy = len(correct_data) / len(synthetic_reasoning_data)
 

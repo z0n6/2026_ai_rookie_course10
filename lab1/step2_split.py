@@ -24,18 +24,27 @@ ds = load_dataset(
 #  分層抽樣：每個 intent 取 10% 做 test
 # ============================================
 
+# TODO #1：建立 intent → indices 的對應表
+# 提示：
+#   - intent_groups 是個 dict，key 是 intent 名稱，value 是該 intent 的所有資料 index
+#   - 用 enumerate(ds) 走過資料集，把每筆 item["intent"] 對應的 index 累積到對應的 list
+#   - defaultdict(list) 可以省掉「key 不存在時要先建立 list」的判斷
+#   - 思考：為什麼不直接 random split？
+#     （因為有些罕見 intent 樣本只有幾十筆，隨機切會有 intent 完全沒出現在 test）
 intent_groups = defaultdict(list)
-for i, item in enumerate(ds):
-    intent_groups[item["intent"]].append(i)
+# TODO：把每一筆資料的 index 累積到對應 intent 的 list
 
 train_indices = []
 test_indices = []
 
-for intent, indices in intent_groups.items():
-    random.shuffle(indices)
-    n_test = max(5, int(len(indices) * 0.1))
-    test_indices.extend(indices[:n_test])
-    train_indices.extend(indices[n_test:])
+# TODO #2：對「每一個 intent」獨立做 90/10 切分（分層抽樣）
+# 提示：
+#   - 對 intent_groups.items() 跑迴圈
+#   - 每個 intent 內先 random.shuffle(indices) 打散順序
+#   - n_test = max(5, int(len(indices) * 0.1))  ← 至少留 5 筆做 test，避免太小
+#   - 前 n_test 筆 → test_indices；剩下的 → train_indices
+#   - 用 .extend() 而不是 .append()（後者會把整個 list 當成一個元素）
+# TODO：for intent, indices in intent_groups.items(): ...
 
 ds_train = ds.select(train_indices)
 ds_test = ds.select(test_indices)

@@ -14,6 +14,27 @@
 - 約 26,000 筆 instruction-response pairs
 - 每個意圖約 1,000 筆樣本
 
+## 練習模式說明
+
+本 lab 採「填空式練習」：
+
+- **Step 1 / Step 6** 已寫好，直接執行即可
+- **Step 2 / Step 3 / Step 4 / Step 5** 是訓練流程的核心，需要你完成 `TODO`
+- 每個 `TODO #N` 都附上**清楚的提示**：要做什麼、為什麼這樣做、有哪些常見參數
+- 如果沒填 TODO 直接跑，程式會在那一行附近報錯（變數是 `None` 或 list 是空），知道該動哪裡
+
+| Step | 是否需要填空 | TODO 數量 | 重點 |
+|------|------------|----------|------|
+| 1 | ❌ 直接執行 | 0 | 資料探索（觀察 intent 分布 / 回答長度） |
+| 2 | ✅ 需要填空 | 2 | **分層抽樣**：每個 intent 獨立切 90/10 |
+| 3 | ✅ 需要填空 | 2 | 評估流程：chat template + generate + ROUGE-L |
+| 4 | ✅ 需要填空 | 4 | **LoRA config、format_chat、SFTConfig、save_pretrained** |
+| 5 | ✅ 需要填空 | 1 | 用 `PeftModel` 接回 LoRA adapter |
+| 6 | ❌ 直接執行 | 0 | Before vs After 對比報告 |
+
+⚠️ **重要**：step3、step4、step5 的 `system prompt` 必須維持「開頭一致」，
+　　否則 base model 評估與訓練後模型評估的條件不同，比較會失真。
+
 ## 操作流程
 
 請在 `lab1/` 資料夾下，按順序執行以下步驟：
@@ -47,6 +68,11 @@ uv run python step1_explore.py
 uv run python step2_split.py
 ```
 
+**⚠️ 需要完成 2 個 TODO 才能執行：**
+
+1. `TODO #1` — 用 `defaultdict(list)` 建立 `intent → [indices]` 對應表
+2. `TODO #2` — 對每個 intent **獨立** 做 90/10 切分（這就是分層抽樣的精髓）
+
 **你會學到：**
 - 為什麼評估集必須在訓練前切好、鎖死
 - 分層抽樣（stratified sampling）的概念：確保每個意圖在測試集都有樣本
@@ -62,6 +88,11 @@ uv run python step3_eval_before.py
 ```
 
 > **這是整個 Lab 最重要的環節之一。** 沒有 before 數據，after 的數字毫無意義。
+
+**⚠️ 需要完成 2 個 TODO 才能執行：**
+
+1. `TODO #1` — 把問題包成 system + user 兩輪 messages，呼叫 `model.generate(...)`
+2. `TODO #2` — 用 `rouge_scorer` 計算 ROUGE-L 分數（取 `.fmeasure`）
 
 **評估指標：**
 
@@ -80,11 +111,18 @@ uv run python step3_eval_before.py
 
 ---
 
-### Step 4：SFT 訓練（40 min）
+### Step 4：SFT 訓練（40 min）⭐ 訓練流程的主菜
 
 ```bash
 uv run python step4_train.py
 ```
+
+**⚠️ 需要完成 4 個 TODO 才能執行（這是整個 lab 的核心）：**
+
+1. `TODO #1` — 建立 `LoraConfig`（r=16、alpha=16、target_modules、lora_dropout）
+2. `TODO #2` — 在 `format_chat` 組 system / user / assistant 三輪對話
+3. `TODO #3` — 建立 `SFTConfig`（epochs、batch、grad accum、max_steps、lr、max_length...）
+4. `TODO #4` — 訓練完用 `model.save_pretrained("lab1_customer_support_adapter")` 存 adapter
 
 **你會學到：**
 - 用 Transformers 載入 BF16 模型
@@ -92,7 +130,7 @@ uv run python step4_train.py
 - 用 TRL 的 SFTTrainer 進行 supervised fine-tuning
 - 觀察 training loss 下降曲線
 
-**關鍵設定：**
+**關鍵設定（提示已寫在程式碼註解內）：**
 - 訓練子集：6,000 筆（受 VRAM 限制）
 - LoRA rank：16
 - Max steps：600
@@ -111,6 +149,12 @@ uv run python step4_train.py
 ```bash
 uv run python step5_eval_after.py
 ```
+
+**⚠️ 需要完成 1 個 TODO 才能執行：**
+
+1. `TODO` — 用 `PeftModel.from_pretrained(base_model, "lab1_customer_support_adapter")` 把 step4 訓練好的 adapter 接回 base model
+
+**陷阱：** 如果這行沒寫，後面整個 AFTER 評估與人工打分都會用 base model 跑，結果跟 step3 BEFORE 一樣，看不到訓練成效。
 
 **你要做的事：**
 1. 觀察 after 的 ROUGE-L 分數
