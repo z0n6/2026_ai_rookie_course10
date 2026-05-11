@@ -71,7 +71,7 @@ def format_chat(example):
     return {"text": tokenizer.apply_chat_template(messages, tokenize=False)}
 
 
-ds_sft = ds_train.shuffle(seed=42).select(range(3000))
+ds_sft = ds_train.shuffle(seed=42).select(range(6000))
 ds_sft = ds_sft.map(format_chat)
 
 print(f"訓練子集大小: {len(ds_sft)}")
@@ -87,10 +87,12 @@ trainer = SFTTrainer(
     processing_class=tokenizer,
     train_dataset=ds_sft,
     args=SFTConfig(
+        num_train_epochs=3,
         per_device_train_batch_size=4,
         gradient_accumulation_steps=4,
         warmup_steps=10,
-        max_steps=200,
+        save_strategy="epoch",
+        max_steps=600,
         learning_rate=2e-4,
         bf16=torch.cuda.is_bf16_supported(),
         fp16=not torch.cuda.is_bf16_supported(),

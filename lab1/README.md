@@ -93,9 +93,9 @@ uv run python step4_train.py
 - 觀察 training loss 下降曲線
 
 **關鍵設定：**
-- 訓練子集：3,000 筆（受 VRAM 限制）
+- 訓練子集：6,000 筆（受 VRAM 限制）
 - LoRA rank：16
-- Max steps：200
+- Max steps：600
 - Learning rate：2e-4
 
 **產出檔案：** `lab1_customer_support_adapter/`（LoRA adapter 權重）
@@ -131,6 +131,4 @@ uv run python step6_compare.py
 1. ROUGE-L 提升了多少？這個數字有意義嗎？ROUGE 的 limitation 是什麼？
 2. 哪些 intent 進步最大、哪些最小？為什麼？
 3. 你的人工打分和 ROUGE 分數一致嗎？什麼情況下不一致？
-4. 這份資料集的 label 是人寫的，如果是 GPT-4 生成的，你預期結果會不同嗎？
 
-> **→ 最後一個問題直接引入 Lab 2**
