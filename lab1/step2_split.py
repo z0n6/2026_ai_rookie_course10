@@ -33,6 +33,10 @@ ds = load_dataset(
 #     （因為有些罕見 intent 樣本只有幾十筆，隨機切會有 intent 完全沒出現在 test）
 intent_groups = defaultdict(list)
 # TODO：把每一筆資料的 index 累積到對應 intent 的 list
+for idx, item in enumerate(ds):
+    intent = item["intent"]
+    intent_groups[intent].append(idx)
+
 
 train_indices = []
 test_indices = []
@@ -45,6 +49,16 @@ test_indices = []
 #   - 前 n_test 筆 → test_indices；剩下的 → train_indices
 #   - 用 .extend() 而不是 .append()（後者會把整個 list 當成一個元素）
 # TODO：for intent, indices in intent_groups.items(): ...
+for intent, indices in intent_groups.items():
+    # 打散順序
+    random.shuffle(indices)
+
+    # 至少保留 5 筆到 test
+    n_test = max(5, int(len(indices) * 0.1))
+
+    # 前 n_test 筆當 test，其餘當 train
+    test_indices.extend(indices[:n_test])
+    train_indices.extend(indices[n_test:])
 
 ds_train = ds.select(train_indices)
 ds_test = ds.select(test_indices)

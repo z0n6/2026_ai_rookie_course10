@@ -79,7 +79,14 @@ def evaluate_model(model, tokenizer, test_data, n_samples=100, tag=""):
         #   - 最後用 tokenizer.decode(outputs[0][input_ids.shape[1]:], skip_special_tokens=True) 解碼，
         #     要 slice 掉 input 部分，只留模型新生成的內容
         messages = [
-            # TODO：填入 system + user 兩筆 message
+            {
+                "role": "system",
+                "content": "You are a helpful customer support agent.",
+            },
+            {
+                "role": "user",
+                "content": question,
+            },
         ]
         enc = tokenizer.apply_chat_template(
             messages, return_tensors="pt", add_generation_prompt=True
@@ -102,8 +109,8 @@ def evaluate_model(model, tokenizer, test_data, n_samples=100, tag=""):
         #   - 我們要的是 rouge["rougeL"].fmeasure（F1 分數，0~1 之間）
         #   - 思考：為什麼不只看 precision？
         #     （precision 高代表「沒講廢話」，但「沒回答」也會 precision 高，所以要看 F1）
-        rouge = None       # ← 換成 scorer.score(...)
-        rouge_l = None     # ← 從 rouge 中取 rougeL.fmeasure
+        rouge = scorer.score(reference, prediction)
+        rouge_l = rouge["rougeL"].fmeasure
         len_ratio = len(prediction.split()) / max(len(reference.split()), 1)
 
         results.append(

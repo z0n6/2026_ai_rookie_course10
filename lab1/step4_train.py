@@ -52,8 +52,20 @@ model = AutoModelForCausalLM.from_pretrained(
 #   - 思考：為什麼要把 LoRA 掛在 attention + MLP 兩種層上？只掛 attention 行不行？
 #     （行，但 MLP 是 Transformer 中參數最多的部分，不掛會錯過很多容量）
 lora_config = LoraConfig(
-    # TODO：填入 r, lora_alpha, target_modules, lora_dropout
+    r=16,
+    lora_alpha=16,
+    target_modules=[
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj",
+    ],
+    lora_dropout=0,
 )
+
 model = get_peft_model(model, lora_config)
 model.enable_input_require_grads()
 model.gradient_checkpointing_enable()
@@ -80,7 +92,18 @@ def format_chat(example):
     #   - 必須回傳 {"text": ...}，因為下面 SFTConfig 設定了 dataset_text_field="text"
     #   - ⚠️ system prompt 必須跟 step3/step5 評估時用的「開頭一致」，否則訓練/評估條件不同
     messages = [
-        # TODO：填入 system / user / assistant 三筆 message
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT,
+        },
+        {
+            "role": "user",
+            "content": example["instruction"],
+        },
+        {
+            "role": "assistant",
+            "content": example["response"],
+        },
     ]
     return {"text": tokenizer.apply_chat_template(messages, tokenize=False)}
 
@@ -121,7 +144,19 @@ trainer = SFTTrainer(
     processing_class=tokenizer,
     train_dataset=ds_sft,
     args=SFTConfig(
-        # TODO：填入上面註解列出的所有訓練超參
+        num_train_epochs=3,
+        per_device_train_batch_size=4,
+        gradient_accumulation_steps=4,
+        warmup_steps=10,
+        save_strategy="epoch",
+        max_steps=600,
+        learning_rate=2e-4,
+        bf16=torch.cuda.is_bf16_supported(),
+        fp16=not torch.cuda.is_bf16_supported(),
+        logging_steps=10,
+        output_dir="outputs_lab1",
+        dataset_text_field="text",
+        max_length=2048,
     ),
 )
 
@@ -137,5 +172,6 @@ trainer.train()
 #   - 只會存 adapter 權重（幾十 MB），不會把 base model 一起存
 #   - 之後 step5 會用 PeftModel.from_pretrained(base_model, "lab1_customer_support_adapter") 載回
 # TODO：呼叫 model.save_pretrained(...)
+model.save_pretrained("lab1_customer_support_adapter")
 
 print("\n✅ 訓練完成，adapter 已儲存至 lab1_customer_support_adapter/")

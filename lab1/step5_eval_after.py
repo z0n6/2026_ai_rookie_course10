@@ -52,6 +52,10 @@ model = AutoModelForCausalLM.from_pretrained(
 #   - 思考：如果這行直接拿掉，下面的 AFTER 評估會跟 step3 的 BEFORE 一樣，看不出訓練效果
 #   - 注意：下面「人工打分」段落也是用同一個 model 物件，所以這行非寫不可
 # TODO：用 PeftModel.from_pretrained(...) 重新賦值給 model
+model = PeftModel.from_pretrained(
+    model,
+    "lab1_customer_support_adapter",
+)
 
 model.eval()
 
