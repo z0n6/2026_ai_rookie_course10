@@ -44,7 +44,10 @@ model = AutoModelForCausalLM.from_pretrained(
 #   - 思考：為什麼推理任務要更高的 rank？
 #     （CoT 涉及多步邏輯、變數追蹤，需要更大的可訓練參數量來承載）
 lora_config = LoraConfig(
-    # TODO：填入 r, lora_alpha, target_modules, lora_dropout
+    r=32,
+    lora_alpha=32,
+    target_modules="all-linear",
+    lora_dropout=0,
 )
 model = get_peft_model(model, lora_config)
 model.enable_input_require_grads()
@@ -65,7 +68,18 @@ def format_reasoning_chat(item):
     #     轉成 Qwen 對應的字串格式（含 <|im_start|>、<|im_end|> 等特殊 token）
     #   - 回傳 dict 必須包含 "text" 這個 key（下面 SFTConfig.dataset_text_field="text" 會用到）
     messages = [
-        # TODO：填入兩筆 message
+        {
+            "role": "user",
+            "content": (
+                "Solve the following math problem step by step. "
+                "Show all reasoning and calculations clearly.\n\n"
+                f"Problem:\n{item['question']}"
+            ),
+        },
+        {
+            "role": "assistant",
+            "content": item["teacher_reasoning"],
+        },
     ]
     return {"text": tokenizer.apply_chat_template(messages, tokenize=False)}
 
@@ -109,7 +123,18 @@ trainer = SFTTrainer(
     processing_class=tokenizer,
     train_dataset=ds_reasoning,
     args=SFTConfig(
-        # TODO：填入上面註解列出的所有訓練超參
+        num_train_epochs=3,
+        save_strategy="epoch",
+        per_device_train_batch_size=2,
+        gradient_accumulation_steps=8,
+        warmup_steps=10,
+        learning_rate=2e-4,
+        bf16=torch.cuda.is_bf16_supported(),
+        fp16=not torch.cuda.is_bf16_supported(),
+        logging_steps=10,
+        output_dir="outputs_lab2_reasoning",
+        dataset_text_field="text",
+        max_length=4096,
     ),
 )
 
@@ -125,5 +150,6 @@ trainer.train()
 #   - 只會存 adapter 權重（幾十 MB），不會把整個 base model 一起存
 #   - 之後 step5 會用 PeftModel.from_pretrained(base_model, "lab2_reasoning_adapter") 載回來
 # TODO：呼叫 model.save_pretrained(...)
+model.save_pretrained("lab2_reasoning_adapter")
 
 print("\n✅ 訓練完成，adapter 已儲存至 lab2_reasoning_adapter/")

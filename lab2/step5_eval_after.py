@@ -150,7 +150,10 @@ model = AutoModelForCausalLM.from_pretrained(
 #   - 寫法：model = PeftModel.from_pretrained(base_model, "adapter 資料夾路徑")
 #   - 思考：如果這一步直接拿掉，模型就會是 base 版本，跟 step1 的 BEFORE 結果一樣
 # TODO：用 PeftModel.from_pretrained(...) 重新賦值給 model
-
+model = PeftModel.from_pretrained(
+    model,
+    "lab2_reasoning_adapter",
+)
 model.eval()
 
 # ============================================

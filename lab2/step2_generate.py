@@ -35,8 +35,11 @@ random.seed(42)
 #   TEACHER_MODEL = "deepseek-chat"
 
 # TODO #1：建立 client、設定 TEACHER_MODEL
-client = None  # ← 換成 AsyncOpenAI(...)
-TEACHER_MODEL = None  # ← 換成 "gpt-4o-mini" 或 "deepseek-chat"
+client = AsyncOpenAI(
+    api_key="OPENAI_API_KEY",
+)
+
+TEACHER_MODEL = "gpt-4o-mini"
 
 CONCURRENCY = 20  # 同時發出的 API requests 數量
 
@@ -92,7 +95,19 @@ async def call_api(semaphore: asyncio.Semaphore, item: dict, idx: int):
             #     content 用 REASONING_PROMPT.format(question=question)
             #   - temperature=0.7（思考：為什麼不用 0.0？這牽涉到 Lab 後面的討論題）
             #   - max_tokens=2048（推理可能很長，要給足）
-            response = None  # ← 換成 await client.chat.completions.create(...)
+            response = await client.chat.completions.create(
+                model=TEACHER_MODEL,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": REASONING_PROMPT.format(
+                            question=question
+                        ),
+                    }
+                ],
+                temperature=0.7,
+                max_tokens=2048,
+            )
 
             # TODO #3：從 API response 取出 Teacher 的推理文字 + token 用量
             # 提示：
@@ -101,8 +116,11 @@ async def call_api(semaphore: asyncio.Semaphore, item: dict, idx: int):
             #       response.usage.prompt_tokens          ← input token 數
             #       response.usage.completion_tokens      ← output token 數
             #   - 文字記得 .strip() 去頭尾空白
-            teacher_reasoning = None  # ← 從 response 取出
-            usage = None              # ← 從 response 取出
+            teacher_reasoning = (
+                response.choices[0].message.content.strip()
+            )
+
+            usage = response.usage
 
             return {
                 "question": question,
